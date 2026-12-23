@@ -20,7 +20,7 @@ export default function Backtest() {
     const f = form!
     if ([f.entry, f.sl, f.tp, f.pnl, f.r].some(x => x === '' || !Number.isFinite(Number(x)))) return alert('Completa entrada, SL, TP, resultado y R.')
     const pnl = Number(f.pnl)
-    await db.journal.add({ ...f, source: 'manual', tainted: false, sweep: f.sweep === 'sí', mss: f.mss === 'sí', fvg: f.fvg === 'sí', entry: +f.entry, sl: +f.sl, tp: +f.tp, pnl, r: +f.r, result: pnl > 0 ? 'ganada' : pnl < 0 ? 'perdida' : 'neutra', image })
+    await db.journal.add({ ...f, source: 'manual', tainted: false, createdAt: Date.now(), sweep: f.sweep === 'sí', mss: f.mss === 'sí', fvg: f.fvg === 'sí', entry: +f.entry, sl: +f.sl, tp: +f.tp, pnl, r: +f.r, result: pnl > 0 ? 'ganada' : pnl < 0 ? 'perdida' : 'neutra', image })
     setForm(undefined); setImage(undefined); await reload()
   }
   const table = (title: string, key: (t: JournalTrade) => string) => <Card title={title}>{Object.entries(groupBy(valid, key)).map(([k, v]) => { const s = computeStats(v, risk.capital); return <p key={k} className="text-sm flex justify-between"><span>{k} ({s.n})</span><span className="tabular-nums">{s.winRate.toFixed(0)} % · {s.net.toFixed(2)} USD</span></p> })}</Card>

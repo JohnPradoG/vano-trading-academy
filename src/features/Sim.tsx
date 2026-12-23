@@ -5,7 +5,7 @@ import { syntheticSession } from '../engine/synth'
 import { aggregate, sessionOf } from '../engine/market'
 import { replay, Action, Position } from '../engine/execution'
 import { positionSize, stopSideOk } from '../engine/risk'
-import { limitReason, nyClock } from '../engine/session'
+import { limitReason, realDayLimit, nyClock } from '../engine/session'
 import { detectContext } from '../engine/context'
 import type { TF, Dir } from '../engine/types'
 import type { Drawing, Tool } from '../engine/drills'
@@ -32,7 +32,7 @@ export default function Sim() {
       const start = ds ? warm + Math.floor(Math.random() * Math.max(1, len - warm - 1500)) : warm
       update({ src, seed, tf: Math.max(tf, ds?.tfMinutes ?? 1) as TF, mode, start, cursor: start, max: start, actions: [], tainted: [], logged: [], instrument: app.instrument.id, strategy: {} })
     }}>Comenzar</button>
-    <p className="text-xs text-mute">Sin dinero ni órdenes reales.</p></div></Card>
+    <p className="text-sm text-mute">Sin dinero ni órdenes reales. En Evaluación se aplican tus límites diarios por día real; en Práctica no hay límites.</p></div></Card>
   if (s.src !== 'synth' && !ds) return <Card><p>El conjunto de datos de la sesión ya no existe.</p><button className="btn" onClick={() => update(null)}>Nueva sesión</button></Card>
   return <Running s={s} update={update} patch={patch} />
 }
@@ -81,7 +81,8 @@ function Running({ s, update, patch }: { s: Saved; update: (s: Saved | null) => 
     const adj = type === 'market' ? entry + (dir === 'long' ? 1 : -1) * instrument.spread / 2 : entry
     const size = positionSize(instrument, adj, stop, Number(usd), take)
     if (!size.ok) return setMsg(size.reason!)
-    const why = limitReason(positions, s.actions, last.t, size.risk, instrument, risk)
+    const openRisk = positions.filter(p => p.status !== 'closed' || !s.logged.includes(p.id))
+    const why = s.mode === 'eval' ? limitReason(positions, s.actions, last.t, size.risk, instrument, risk) ?? realDayLimit(journal, openRisk.length, size.risk, Date.now(), risk) : null
     if (why) return setMsg(why)
     const id = `${Date.now()}`
     act({ kind: 'order', id, at: last.t, type: type as 'market', dir, size: size.size, price: type === 'market' ? undefined : entry, sl: stop, tp: take },
@@ -101,7 +102,7 @@ function Running({ s, update, patch }: { s: Saved; update: (s: Saved | null) => 
         if (journal.some(j => j.notes.includes(uid))) continue
         const ctx = detectContext(all.slice(Math.max(0, all.findIndex(k => k.t >= p.entryT!) - 400), all.findIndex(k => k.t >= p.entryT!) + 1), s.tf, p.dir)
         const row: JournalTrade = { source: 'sim', tainted: s.tainted.includes(p.id), date: new Date(p.entryT! * 1000).toISOString(), instrument: instrument.id + (ds ? '' : ' (sintético)'), session: sessionOf(p.entryT!), timeframe: s.tf === 60 ? 'H1' : `M${s.tf}`,
-          direction: p.dir === 'long' ? 'Compra' : 'Venta', strategy: s.strategy[p.id] ?? '', ...ctx, entry: p.entry!, sl: p.initialSl ?? 0, tp: p.tp ?? 0, result: p.pnl > 0 ? 'ganada' : p.pnl < 0 ? 'perdida' : 'neutra', pnl: +p.pnl.toFixed(2), r: +p.r.toFixed(2), notes: `Ref ${uid}`, image: canvas.current?.toDataURL('image/jpeg', .7) }
+          direction: p.dir === 'long' ? 'Compra' : 'Venta', strategy: s.strategy[p.id] ?? '', ...ctx, entry: p.entry!, sl: p.initialSl ?? 0, tp: p.tp ?? 0, result: p.pnl > 0 ? 'ganada' : p.pnl < 0 ? 'perdida' : 'neutra', pnl: +p.pnl.toFixed(2), r: +p.r.toFixed(2), notes: `Ref ${uid}`, image: canvas.current?.toDataURL('image/jpeg', .7), createdAt: Date.now() }
         await db.journal.add(row)
       }
       await reload()
@@ -110,6 +111,7 @@ function Running({ s, update, patch }: { s: Saved; update: (s: Saved | null) => 
     })()
   }, [positions, s.logged]) // eslint-disable-line
 
+  const blocked = positions.some(p => p.status === 'open' || (p.status === 'closed' && !s.logged.includes(p.id)))
   const live = positions.filter(p => p.status === 'open' || p.status === 'pending')
   const lines: Line[] = live.flatMap(p => [
     { price: p.entry ?? p.price!, label: p.status === 'open' ? 'Entrada' : `Orden ${p.type}`, color: '#60a5fa' },
@@ -148,7 +150,8 @@ function Running({ s, update, patch }: { s: Saved; update: (s: Saved | null) => 
         <button className="btn-sm" disabled={(last.c - p.entry!) * (p.dir === 'long' ? 1 : -1) <= 0} onClick={() => act({ kind: 'modify', at: last.t, id: p.id, sl: p.entry })}>SL a entrada</button></>
         : <button className="btn-sm" onClick={() => act({ kind: 'cancel', at: last.t, id: p.id })}>Cancelar</button>}</div></Card>)}
     <Card title="Sesión"><p className="text-sm mb-2">{positions.filter(p => p.status === 'closed').length} cerradas (van al backtesting).{s.tainted.length > 0 && ' Las tomadas tras retroceder no cuentan en estadísticas.'}</p>
-      <button className="btn w-full" disabled={positions.some(p => p.status === 'open' || (p.status === 'closed' && !s.logged.includes(p.id)))} onClick={() => { setPlay(false); update(null) }}>Terminar sesión</button>
-      {positions.some(p => p.status === 'open') && <p className="text-xs text-mute mt-1">Cierra las operaciones abiertas para terminar: todas quedan registradas.</p>}</Card>
+      <div className="grid grid-cols-2 gap-2"><button className="btn" disabled={blocked} onClick={() => { setPlay(false); setDrawings([]); setMsg('Sesión reiniciada. Como ya viste estas velas, las operaciones nuevas no contarán en estadísticas.'); update({ ...s, cursor: s.start, actions: [] }) }}>Reiniciar</button>
+        <button className="btn" disabled={blocked} onClick={() => { setPlay(false); update(null) }}>Terminar sesión</button></div>
+      {positions.some(p => p.status === 'open') && <p className="text-xs text-mute mt-1">Cierra las operaciones abiertas para terminar o reiniciar: todas quedan registradas.</p>}</Card>
   </div>
 }

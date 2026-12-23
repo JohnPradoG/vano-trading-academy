@@ -28,14 +28,14 @@ describe('liquidez y estructura', () => {
   it('equal highs = BSL', () => expect(equalLevels(c)).toEqual([{ side: 'BSL', idx: [2, 6], price: 20.05 }]))
   it('equal lows = SSL', () => expect(equalLevels(c.map(x => ({ ...x, o: 40 - x.o, c: 40 - x.c, h: 40 - x.l, l: 40 - x.h })))[0].side).toBe('SSL'))
   it('sweep frente a ruptura', () => {
-    expect(levelInteraction(k(9, 12, 8, 9), 10, 'BSL')).toBe('sweep')
+    expect(levelInteraction(k(9, 12, 8, 9), 10, 'BSL')).toBe('grab')
     expect(levelInteraction(k(9, 12, 8, 11), 10, 'BSL')).toBe('break')
     expect(levelInteraction(k(9, 9.5, 8, 9), 10, 'BSL')).toBe('none')
   })
   it('el escenario válido tiene barrido, displacement, MSS y FVG detectables', () => {
     for (let s = 1; s <= 40; s++) for (const d of ['up', 'down'] as const) {
       const x = reversalSetup(s, d), c = x.candles
-      expect(levelInteraction(c[x.sweep], x.level, d === 'up' ? 'SSL' : 'BSL')).toBe('sweep')
+      expect(levelInteraction(c[x.sweep], x.level, d === 'up' ? 'SSL' : 'BSL')).toBe('grab')
       expect(isDisplacement(c, x.disp)).toBe(true)
       expect(fvgs(c.slice(0, x.decision + 1)).some(f => f.i === x.disp)).toBe(true)
       expect(structure(c.slice(0, x.decision + 1)).some(e => e.type === 'MSS' && e.dir === d)).toBe(true)

@@ -6,8 +6,8 @@ const a = (drill: string, score = 1, t = Date.now()): Attempt => ({ drill, score
 const many = (d: string) => [a(d), a(d), a(d), a(d)]
 describe('progreso', () => {
   it('exige 4 de los últimos 5', () => { expect(drillPassed(many('fvg'), 'fvg')).toBe(true); expect(drillPassed([...many('fvg'), a('fvg', 0), a('fvg', 0)], 'fvg')).toBe(false) })
-  it('leer o acumular XP no desbloquea', () => { const x = Array.from({ length: 500 }, () => a('quiz1')); expect(modulePassed(x, 1, 0)).toBe(false); expect(unlocked(x, 2, 0)).toBe(false); expect(level(x, 0)).toBe(1) })
-  it('práctica + prueba desbloquea', () => expect(unlocked([...many('liquidity'), a('quiz1')], 2, 0)).toBe(true))
+  it('leer o acumular XP no desbloquea', () => { const x = Array.from({ length: 500 }, () => a('q:fund')); expect(modulePassed(x, 1, 0)).toBe(false); expect(unlocked(x, 2, 0)).toBe(false); expect(level(x, 0)).toBe(1) })
+  it('práctica + prueba desbloquea', () => expect(unlocked([...['candle','wick','highlow','trend'].flatMap(many), a('q:fund')], 2, 0)).toBe(true))
   it('racha', () => { const now = new Date(2026, 0, 10, 15).getTime(), day = 86400000; expect(streak([a('x', 1, now), a('x', 1, now - day), a('x', 1, now - 3 * day)], now)).toBe(2) })
 })
 describe('persistencia', () => {

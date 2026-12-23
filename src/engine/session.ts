@@ -19,3 +19,13 @@ export function limitReason(positions: Position[], actions: Action[], now: numbe
   if (Math.max(0, realized) + atRisk + newRisk > risk.maxDailyLoss + 1e-6) return `Superarías la pérdida diaria máxima de ${risk.maxDailyLoss} USD (realizado ${Math.max(0, realized).toFixed(2)} + en riesgo ${atRisk.toFixed(2)}).`
   return null
 }
+
+/** Límites por día real del estudiante: cerrar la sesión o reiniciarla no los borra. */
+export function realDayLimit(journal: { source: string; pnl: number; createdAt?: number }[], openCount: number, newRisk: number, now: number, risk: { maxTradesPerDay: number; maxDailyLoss: number }): string | null {
+  const day = new Date(now).toDateString()
+  const today = journal.filter(j => j.source === 'sim' && j.createdAt && new Date(j.createdAt).toDateString() === day)
+  if (today.length + openCount >= risk.maxTradesPerDay) return `Límite de ${risk.maxTradesPerDay} operaciones por día alcanzado. Vuelve mañana o usa el modo Práctica.`
+  const net = today.reduce((a, j) => a + j.pnl, 0)
+  if (-Math.min(0, net) + newRisk > risk.maxDailyLoss + 1e-9) return `Esta operación superaría tu pérdida máxima diaria de ${risk.maxDailyLoss} USD.`
+  return null
+}

@@ -17,7 +17,7 @@ export default function App() {
   const [route, setRoute] = useState(location.hash.slice(2))
   const [data, setData] = useState<{ attempts: Attempt[]; journal: JournalTrade[]; datasets: Dataset[]; risk: typeof DEFAULT_RISK; instrument: typeof INSTRUMENTS[0] }>()
   const reload = useCallback(async () => setData({ attempts: await db.attempts.toArray(), journal: await db.journal.toArray(), datasets: await db.datasets.toArray(), risk: await getKv('risk', DEFAULT_RISK), instrument: await getKv('instrument', INSTRUMENTS[0]) }), [])
-  const record = useCallback(async (drill: string, score: number) => { await db.attempts.add({ drill, score, t: Date.now() }); await reload() }, [reload])
+  const record = useCallback(async (drill: string, score: number, errors?: string[]) => { await db.attempts.add({ drill, score, errors, t: Date.now() }); await reload() }, [reload])
   useEffect(() => { void reload(); void navigator.storage?.persist?.(); const f = () => { setRoute(location.hash.slice(2)); scrollTo(0, 0) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [reload])
   if (!data) return <p className="p-4">Cargando…</p>
   const [page, arg] = route.split('/')

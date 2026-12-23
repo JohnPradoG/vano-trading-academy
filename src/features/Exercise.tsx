@@ -3,6 +3,7 @@ import Chart from '../chart/Chart'
 import { drill, Drawing, Tool, Result } from '../engine/drills'
 import type { Decision } from '../engine/evaluate'
 import { positionSize } from '../engine/risk'
+import { diagnose } from '../engine/diagnose'
 import type { TF } from '../engine/types'
 import { useApp, Tools, Num } from '../ui/common'
 
@@ -13,7 +14,7 @@ export default function Exercise({ id, level = 2, exam, onDone }: { id: string; 
   const ex = useMemo(() => drill(id).make(seed, undefined, level), [id, seed, level])
   const [drawings, setDrawings] = useState<Drawing[]>([]), [selected, setSelected] = useState<number[]>([])
   const [tool, setTool] = useState<Tool | undefined>(), [choice, setChoice] = useState<string>(), [value, setValue] = useState('')
-  const [action, setAction] = useState<Decision['action']>(), [usd, setUsd] = useState(''), [result, setResult] = useState<Result>(), [tf, setTf] = useState<TF>(1)
+  const [action, setAction] = useState<Decision['action']>(), [usd, setUsd] = useState(''), [result, setResult] = useState<Result>(), [tf, setTf] = useState<TF>(1), [retry, setRetry] = useState(false)
   useEffect(() => { setDrawings([]); setSelected([]); setTool(ex.tools[0]); setChoice(undefined); setValue(''); setAction(undefined); setUsd(''); setResult(undefined); setTf(ex.timeframes ? 5 : 1) }, [ex])
   const visible = useMemo(() => result ? ex.candles : ex.candles.slice(0, ex.visible + 1), [ex, result])
   const price = (t: Tool) => [...drawings].reverse().find(d => d.tool === t)?.p1
@@ -23,8 +24,10 @@ export default function Exercise({ id, level = 2, exam, onDone }: { id: string; 
     : ex.choices ? !!choice : ex.input ? value !== '' : drawings.length + selected.length > 0
   const submit = async () => {
     const r = ex.grade({ drawings, selected, choice, value: value === '' ? undefined : Number(value), decision: action && { action, entry, sl, tp, riskUsd: Number(usd) || 0 } }, instrument, risk)
+    if (r.score < .8 && r.solution && !ex.choices && !ex.input) r.checks.push(...diagnose({ drawings, selected }, r.solution).map(text => ({ ok: false, text, weight: 0 })))
     setResult(r)
-    if (!exam) await record(id, r.score)
+    // Repetir un caso ya corregido sirve para practicar, pero no suma al avance.
+    if (!exam && !retry) await record(id, r.score, r.score < .8 ? r.checks.filter(c => !c.ok).map(c => c.text) : undefined)
     onDone?.(r.score)
   }
   const add = (d: Drawing) => setDrawings(x => [...x.filter(o => !(['entry', 'sl', 'tp', 'ce'].includes(d.tool) && o.tool === d.tool)), d])
@@ -36,7 +39,7 @@ export default function Exercise({ id, level = 2, exam, onDone }: { id: string; 
       {!result && <Tools tools={ex.tools} tool={tool} set={setTool} />}
       <Chart candles={visible} tf={ex.timeframes ? tf : undefined} drawings={[...(ex.preset ?? []), ...drawings]} solution={show ? result?.solution : []} selected={selected} highlight={ex.highlight}
         tool={result ? undefined : tool} onDraw={add} onSelect={i => setSelected(s => s.includes(i) ? s.filter(x => x !== i) : [...s, i])} hideDates={!ex.showTime} showTime={ex.showTime} />
-      <p className="text-[11px] text-mute">Escenario sintético (simulado). {tool && !result ? 'Las herramientas de zona usan dos toques.' : ''}</p>
+      <p className="text-xs text-mute">Escenario sintético (simulado). {tool && !result ? 'Las herramientas de zona usan dos toques.' : ''}</p>
       {!result && <>
         {(drawings.length > 0 || selected.length > 0) && <div className="flex gap-2"><button className="btn-sm" onClick={() => setDrawings(d => d.slice(0, -1))}>Deshacer</button><button className="btn-sm" onClick={() => { setDrawings([]); setSelected([]) }}>Borrar</button></div>}
         {ex.choices && <div className="grid gap-2">{ex.choices.map(c => <button key={c.id} className={`btn ${choice === c.id ? 'on' : ''}`} onClick={() => setChoice(c.id)}>{c.label}</button>)}</div>}
@@ -56,7 +59,8 @@ export default function Exercise({ id, level = 2, exam, onDone }: { id: string; 
           <ul className="mt-1 text-sm space-y-1">{result.checks.map((c, i) => <li key={i}>{c.ok ? '✅' : '❌'} {c.text}</li>)}</ul>
           {ex.trade && <p className="text-xs text-mute mt-2">Ahora ves lo que pasó después. La nota evalúa tu proceso, no el resultado.</p>}
         </div>}
-        {!exam && <button className="btn w-full" onClick={() => setSeed(newSeed())}>Nuevo caso</button>}
+        {!exam && retry && <p className="text-sm text-mute">Repetición: no suma a tu avance.</p>}
+        {!exam && <div className="grid grid-cols-2 gap-2"><button className="btn" onClick={() => { setRetry(true); setDrawings([]); setSelected([]); setChoice(undefined); setValue(''); setAction(undefined); setResult(undefined) }}>Repetir este caso</button><button className="btn-gold" onClick={() => { setRetry(false); setSeed(newSeed()) }}>Otro caso distinto</button></div>}
       </>}
     </div>
   )

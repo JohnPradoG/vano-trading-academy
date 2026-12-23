@@ -71,11 +71,22 @@ export function equalLevels(c: Candle[]): Level[] {
   return out
 }
 
-export type Interaction = 'sweep' | 'break' | 'none'
-/** Sweep: la mecha cruza y el cierre vuelve. Break: cierra al otro lado. */
+export type Interaction = 'grab' | 'break' | 'none'
+/** Grab: una sola vela cruza con la mecha y cierra de vuelta. Break: cierra al otro lado. */
 export function levelInteraction(k: Candle, price: number, side: 'BSL' | 'SSL'): Interaction {
-  if (side === 'BSL') return k.c > price ? 'break' : k.h > price ? 'sweep' : 'none'
-  return k.c < price ? 'break' : k.l < price ? 'sweep' : 'none'
+  if (side === 'BSL') return k.c > price ? 'break' : k.h > price ? 'grab' : 'none'
+  return k.c < price ? 'break' : k.l < price ? 'grab' : 'none'
+}
+
+/** Índice de la primera vela que toma la liquidez del nivel desde `from`: Grab (una vela) o Sweep (2 a 4 velas cierran fuera y recuperan). */
+export function liquidityTake(c: Candle[], from: number, price: number, side: 'BSL' | 'SSL'): { i: number; type: 'grab' | 'sweep' } | null {
+  const beyond = (p: number) => side === 'BSL' ? p > price : p < price
+  for (let i = Math.max(1, from); i < c.length; i++) {
+    const x = levelInteraction(c[i], price, side)
+    if (x === 'grab' && !beyond(c[i - 1].c)) return { i, type: 'grab' }
+    if (x === 'break' && !beyond(c[i - 1].c)) for (let k = i + 1; k <= i + 4 && k < c.length; k++) if (!beyond(c[k].c)) { if (k - i >= 2) return { i, type: 'sweep' }; break }
+  }
+  return null
 }
 
 export interface StructureEvent { i: number; dir: Trend; type: 'BOS' | 'CHoCH' | 'MSS'; level: number; swing: number }
@@ -86,8 +97,8 @@ export function structure(c: Candle[]): StructureEvent[] {
   let lastSweep: { up: number; down: number } = { up: -99, down: -99 }
   for (let i = 0; i < c.length; i++) {
     for (const w of s) if (w.i === i - RULES.swingSpan) { if (w.kind === 'high') hi = w; else lo = w }
-    if (lo && levelInteraction(c[i], lo.price, 'SSL') === 'sweep') lastSweep.up = i
-    if (hi && levelInteraction(c[i], hi.price, 'BSL') === 'sweep') lastSweep.down = i
+    if (lo && levelInteraction(c[i], lo.price, 'SSL') !== 'none') lastSweep.up = i
+    if (hi && levelInteraction(c[i], hi.price, 'BSL') !== 'none') lastSweep.down = i
     const emit = (dir: Trend, w: Swing) => {
       let type: StructureEvent['type'] = 'BOS'
       if (trend && trend !== dir) {

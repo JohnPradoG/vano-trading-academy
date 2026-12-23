@@ -18,11 +18,12 @@ Para instalar en Android: publica `dist/` en un hosting con HTTPS, ábrelo en Ch
 Umbrales en `src/engine/detectors.ts` (RULES) y horarios en `src/engine/market.ts` (KILL_ZONES).
 
 ## Datos
-Sin datos reales incluidos. Importa un CSV de MT5 desde "Datos y respaldo", indicando el desfase UTC del servidor.
+Sin datos reales incluidos. Importa un CSV de MT5 desde "Datos y respaldo", eligiendo la hora del servidor del bróker.
 Los ejercicios siempre usan escenarios sintéticos; los datos importados sirven en el laboratorio y el simulador.
 
 ## Limitaciones conocidas
 - Los escenarios sintéticos son más limpios que el mercado real.
-- Los límites diarios del simulador se aplican dentro de cada sesión, no entre sesiones.
+- En modo Evaluación los límites diarios se aplican por día real; en Práctica no hay límites.
+- Los ejemplos de las lecciones son simulados, construidos para enseñar.
 - La anti-anticipación evita el sesgo, pero no impide que alguien inspeccione el código.
 - Especificaciones de USTEC CFD de ejemplo: copia las de tu bróker en "Calculadora de riesgo".

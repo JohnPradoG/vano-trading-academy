@@ -14,8 +14,11 @@ export class Path {
     return this.c.length - 1
   }
   /** n velas hacia target con ruido pequeño */
+  /** Índice de la última vela creada. */
+  get i() { return this.c.length - 1 }
   leg(target: number, n: number) {
     const from = this.p
+    n += Math.floor(this.r() * 2) // duración variable: evita memorizar la forma
     for (let k = 1; k <= n; k++) this.add(from + (target - from) * k / n + (k < n ? (this.r() - .5) * 3 : 0), 1 + this.r() * 2, 1 + this.r() * 2)
   }
   chop(n: number, amp = 5) { const mid = this.p; for (let k = 0; k < n; k++) this.add(mid + (this.r() - .5) * amp) }
