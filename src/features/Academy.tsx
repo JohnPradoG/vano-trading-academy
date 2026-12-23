@@ -17,14 +17,16 @@ export function Academy() {
 }
 const shuffle = <T,>(x: T[]) => x.map(v => [Math.random(), v] as const).sort((a, b) => a[0] - b[0]).map(v => v[1])
 const newQuiz = (m: Module) => shuffle(m.quiz).slice(0, 5).map(q => ({ ...q, order: shuffle(q.options.map((_, i) => i)) }))
-function Quiz({ m }: { m: Module }) {
-  const { record } = useApp()
+function Quiz({ m, practice }: { m: Module; practice: () => void }) {
+  const { record, attempts } = useApp(), jn = useJn()
   const [qs, setQs] = useState(() => newQuiz(m)), [ans, setAns] = useState<number[]>([]), [sent, setSent] = useState(false)
   const good = qs.filter((q, i) => ans[i] === q.a).length
   return <div className="space-y-3"><p className="text-sm text-mute">{qs.length} preguntas. Necesitas {Math.ceil(qs.length * .8)} correctas.</p>
     {qs.map((q, i) => <div key={q.q}><p className="mb-1">{q.q}</p><div className="grid gap-1">{q.order.map(k => <button key={k} disabled={sent} className={`btn text-left ${ans[i] === k ? 'on' : ''}`} onClick={() => setAns(a => { const b = [...a]; b[i] = k; return b })}>{q.options[k]}</button>)}</div>
       {sent && <p className={`text-sm mt-1 ${ans[i] === q.a ? 'text-ok' : 'text-bad'}`}>{ans[i] === q.a ? 'Correcto. ' : `Elegiste «${q.options[ans[i]]}». Era: «${q.options[q.a]}». `}{q.why}</p>}</div>)}
-    {sent ? <><p className={good / qs.length >= .8 ? 'text-ok' : 'text-bad'}>{good} de {qs.length}: {good / qs.length >= .8 ? 'aprobada' : 'revisa la lección y repite'}.</p><button className="btn w-full" onClick={() => { setQs(newQuiz(m)); setSent(false); setAns([]) }}>Repetir con otras preguntas</button></>
+    {sent ? <><p className={good / qs.length >= .8 ? 'text-ok' : 'text-bad'}>{good} de {qs.length}: {good / qs.length >= .8 ? 'aprobada' : 'revisa la lección y repite'}.</p>
+      {good / qs.length >= .8 && m.n < MODULES.length && !unlocked(attempts, m.n + 1, jn) && <><p>Para abrir la siguiente lección falta aprobar la práctica de este módulo.</p><button className="btn-gold w-full" onClick={practice}>Ir a practicar</button></>}
+      <button className="btn w-full" onClick={() => { setQs(newQuiz(m)); setSent(false); setAns([]) }}>Repetir con otras preguntas</button></>
       : <button className="btn-gold w-full" disabled={qs.some((_, i) => ans[i] === undefined)} onClick={async () => { setSent(true); await record(`q:${m.id}`, good / qs.length) }}>Enviar prueba</button>}
   </div>
 }
@@ -44,6 +46,7 @@ export function ModulePage({ n }: { n: number }) {
       <Exercise key={d + lvl} id={d} level={d.startsWith('model') ? lvl : 2} />
     </> : m.id === 'final' ? <Card><p className="mb-2">La evaluación final son 20 casos de todo el curso.</p><a className="btn-gold block text-center" href="#/exams">Ir al examen final</a></Card>
       : <Card><p className="mb-2">Práctica de este módulo: {Math.min(jn, 20)}/20 operaciones del simulador registradas sin retroceder.</p><a className="btn-gold block text-center" href="#/sim">Abrir simulador</a></Card>)}
-    {tab === 2 && (m.quiz.length ? <Quiz key={m.id} m={m} /> : <a className="btn block text-center" href="#/exams">Ir al examen final</a>)}
+    {tab === 2 && (m.quiz.length ? <Quiz key={m.id} m={m} practice={() => { setTab(1); scrollTo(0, 0) }} /> : <a className="btn block text-center" href="#/exams">Ir al examen final</a>)}
+    {tab !== 0 && n < MODULES.length && modulePassed(attempts, n, jn) && <a className="btn-gold block text-center" href={`#/module/${n + 1}`} onClick={() => scrollTo(0, 0)}>Módulo completado · Siguiente lección ▶</a>}
   </div>
 }
