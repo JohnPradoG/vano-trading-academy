@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@theme { --color-bg: #0b0e14; --color-panel: #141925; --color-line: #242c3d; --color-gold: #d4a843; --color-mute: #8b93a7; --color-ok: #4ade80; --color-bad: #f87171; --font-sans: Inter, system-ui, sans-serif; }
+body { background: var(--color-bg); color: #e8eaf0; color-scheme: dark; }
+.card { @apply bg-panel border border-line rounded-xl p-4; }
+.btn { @apply bg-line rounded-lg px-3 py-2 text-sm cursor-pointer; }
+.btn-gold { @apply bg-gold text-black font-semibold rounded-lg px-3 py-2 text-sm cursor-pointer; }
+.btn-sm { @apply bg-line rounded-md px-3 py-2 text-xs cursor-pointer; }
+.on { @apply outline-2 outline-gold text-gold; }
+button:disabled { opacity: .4; cursor: default; }
+.input { @apply block w-full bg-bg border border-line rounded-lg px-2 py-2 text-sm text-white; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
