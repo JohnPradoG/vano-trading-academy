@@ -30,8 +30,9 @@ export default function Chart({ candles, tf, drawings = [], solution = [], selec
   useEffect(() => { const ro = new ResizeObserver(e => setWidth(e[0].contentRect.width)); ro.observe(ref.current!.parentElement!); return () => ro.disconnect() }, [ref])
 
   const AX = 70, BOT = 22, W = Math.max(100, width - AX), H = height - BOT
-  const count = Math.min(Math.max(view.count, fit ? 8 : 15), 400)
-  const right = fit ? fit - 1 - view.back : data.length - 1 - view.back + 3           // 3 huecos a la derecha
+  // Siempre enteros: con medias velas se pedían datos inexistentes y la pantalla quedaba negra.
+  const count = Math.round(Math.min(Math.max(view.count || 60, fit ? 8 : 15), 400))
+  const right = Math.round(fit ? fit - 1 - view.back : data.length - 1 - view.back + 3)           // 3 huecos a la derecha
   const left = right - count + 1, step = W / count
   const vis = data.slice(Math.max(0, left), Math.max(0, right) + 1)
   let lo = Math.min(...vis.map(k => k.l)), hi = Math.max(...vis.map(k => k.h))

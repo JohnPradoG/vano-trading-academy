@@ -11,6 +11,7 @@ import Sim from '../features/Sim'
 import Exams from '../features/Exams'
 import Backtest from '../features/Backtest'
 import Exercise from '../features/Exercise'
+import ErrorBoundary from '../ui/ErrorBoundary'
 import { Progress, Risk, Data } from '../features/More'
 
 export default function App() {
@@ -26,10 +27,10 @@ export default function App() {
   return <Ctx.Provider value={{ ...data, reload, record }}>
     <div className="max-w-3xl mx-auto px-3 pb-24 md:pl-40">
       <header className="py-3"><a href="#/" className="font-bold tracking-wide text-gold">VANO TRADING ACADEMY</a></header>
-      <main>
+      <main><ErrorBoundary key={route}>
         {page === 'academy' ? <Academy /> : page === 'module' ? <ModulePage key={arg} n={Number(arg)} /> : page === 'lab' ? <Lab /> : page === 'sim' ? <Sim /> : page === 'exams' ? <Exams /> : page === 'backtest' ? <Backtest /> : page === 'progress' ? <Progress /> : page === 'risk' ? <Risk /> : page === 'data' ? <Data />
           : page === 'drill' && drill ? <div className="space-y-2"><h1 className="font-semibold">{drill.title}</h1><Exercise key={arg} id={arg} /></div> : <Home />}
-      </main>
+      </ErrorBoundary></main>
     </div>
     <nav className="fixed bottom-0 inset-x-0 bg-panel border-t border-line flex md:flex-col md:top-0 md:right-auto md:w-36 md:pt-14 md:border-t-0 md:border-r">
       {nav.map(([h, l]) => <a key={h} href={`#/${h}`} className={`flex-1 md:flex-none text-center md:text-left text-xs md:text-sm py-3 md:px-4 ${page === h ? 'text-gold' : 'text-mute'}`}>{l}</a>)}
